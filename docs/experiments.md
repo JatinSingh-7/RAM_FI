@@ -14,6 +14,12 @@
 
 The test Brier score was 0.24974, average precision 0.57851 and ten-bin ECE 0.03274. Calibration estimates are unreliable with this few observations. No threshold was refitted on the test set.
 
+### Method correction
+
+Review after the first test uncovered one-sided auxiliary supervision. All genuine windows had negative targets. The manipulated clips had no annotated intervals, so there were no positive local targets. In the original implementation the auxiliary term therefore encouraged negative local logits even though clip supervision used both labels. Its contribution to the observed failures is unknown.
+
+The revised trainer checks the training partition for both local classes before including the term. On this corpus only clip labels drive the revised training loss. Since the original test results were already known, subsequent runs using the same split are exploratory and cannot establish generalization. No thresholds are optimized on test labels.
+
 ### What the pilot covers
 
 The sample consisted of 72 images and 39 speech clips. It used 71 training items, 20 validation items and 20 held-out test items. Paired face filenames shared a source group. Speech segments shared a group according to the source prefix in their filename. These proxies do not establish subject or speaker disjointness. Identities, scripts, compression, prior exposure during pretraining, and collection artifacts can confound the results. The tiny, mixed cohort is not a benchmark.

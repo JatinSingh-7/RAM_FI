@@ -8,7 +8,7 @@ import torch
 from ram_fi.data import read_cache
 from ram_fi.evidence import write_json
 from ram_fi.metrics import summarize
-from ram_fi.train import train, evaluate
+from ram_fi.train import train, evaluate, has_local_supervision
 
 
 class TrainingTests(unittest.TestCase):
@@ -34,6 +34,17 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(r["metrics"]["n"],2)
         self.assertEqual(set(r["ablations"]),{"a","b"})
         self.assertEqual(len(json.loads((self.base/"test"/"scores.json").read_text())),2)
+
+    def test_local_supervision_requires_both_classes(self):
+        negative = self.rows[0]["windows"][0]
+        unknown = self.rows[1]["windows"][0]
+        negative["target"] = 0
+        unknown["target"] = -1
+        self.assertFalse(has_local_supervision(self.rows[:2]))
+        unknown["target"] = 1
+        self.assertTrue(has_local_supervision(self.rows[:2]))
+        unknown["experts"] = {}
+        self.assertFalse(has_local_supervision(self.rows[:2]))
 
     def test_leakage(self):
         self.rows[0]["group"] = self.rows[2]["group"]

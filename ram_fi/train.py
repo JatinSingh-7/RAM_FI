@@ -38,6 +38,13 @@ def predict(model, records, device, batch=16, exclude=None):
     return np.array(y,dtype=int), np.array(z)
 
 
+def has_local_supervision(training):
+    """Require both local classes. Never infer a fake interval from a clip label."""
+    classes = {win.get("target", -1) for row in training for win in row["windows"]
+               if win["experts"]}
+    return {0, 1} <= classes
+
+
 def train(cache: Path, out: Path, epochs=30, batch=16, lr=3e-4, seed=42,
           device="cpu", patience=6, hidden=64, modality_dropout=0.2, research_only=False):
     if not (epochs > 0 and batch > 0 and lr > 0 and patience > 0 and 0 <= modality_dropout <= 1):
@@ -58,6 +65,7 @@ def train(cache: Path, out: Path, epochs=30, batch=16, lr=3e-4, seed=42,
     positives = sum(r["label"] for r in training)
     cost = torch.tensor((len(training)-positives)/positives,device=device)
     history, best, best_weights = [], float("inf"), None
+    use_local = has_local_supervision(training)
     train_loader = loader(training,cfg.widths,batch,shuffle=True)
     for epoch in range(1,epochs+1):
         total = 0.
@@ -66,7 +74,7 @@ def train(cache: Path, out: Path, epochs=30, batch=16, lr=3e-4, seed=42,
             optimizer.zero_grad(set_to_none=True)
             mask = drop_modalities(mask.to(device),modality_dropout)
             prediction = model(x.to(device),mask,time.to(device))
-            loss = objective(prediction,y.to(device),local.to(device),cost)
+            loss = objective(prediction,y.to(device),local.to(device) if use_local else None,cost)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(),1.,error_if_nonfinite=True)
             optimizer.step()
@@ -86,7 +94,8 @@ def train(cache: Path, out: Path, epochs=30, batch=16, lr=3e-4, seed=42,
     temperature, threshold = fit_calibration(y,z)
     patterns = sorted({tuple(sorted(win["experts"])) for r in training
                        for win in r["windows"] if win["experts"]})
-    metadata = dict(research_only=research_only,training_patterns=[list(pattern) for pattern in patterns],
+    metadata = dict(research_only=research_only,local_supervision=use_local,
+                    training_patterns=[list(pattern) for pattern in patterns],
                     schema=1,architecture=asdict(cfg),pipeline=data["pipeline"],
                     cache_sha256=sha256(cache),seed=seed,best_epoch=best_epoch,
                     temperature=temperature,threshold=threshold,

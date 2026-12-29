@@ -86,7 +86,9 @@ def pilot(base, out):
     print("Pilot split sizes",collections.Counter(r["split"] for r in rows),flush=True)
     cache = base/"features.json"
     build_cache(manifest,cache,Panel(),Sampling())
-    train(cache,out/"fit",epochs=12,batch=8,patience=4,hidden=32,seed=42,research_only=True)
+    meta = train(cache,out/"fit",epochs=12,batch=8,patience=4,hidden=32,seed=42,research_only=True)
+    assert not meta["local_supervision"]
+    print("No annotated positive intervals. Clip-level training only.")
     ckpt = out/"fit"/"fusion.pt"
     result = evaluate(cache,ckpt,out/"test",repeats=200)
     cached = json.loads(cache.read_text())
