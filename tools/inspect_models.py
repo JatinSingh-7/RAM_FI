@@ -1,7 +1,6 @@
 """Inspect public checkpoint metadata without running any model code."""
 import json
 import sys
-import urllib.request
 
 from huggingface_hub import HfApi, hf_hub_download
 

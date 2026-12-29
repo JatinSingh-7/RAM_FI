@@ -95,6 +95,24 @@ class FrozenClassifier:
         return feature, odds.cpu().tolist()
 
 
+    def occlusion(self, image, cells=4):
+        """Compare log odds to a grid of mean-color patch replacements."""
+        if self.spec.kind != "image":
+            raise ValueError("Only valid for image classifiers")
+        baseline = self([(0.,image)],None)[1][0]
+        h,w = image.shape[:2]
+        fill = np.mean(image,axis=(0,1)).astype(np.uint8)
+        matrix = np.empty((cells,cells),dtype=float)
+        for i in range(cells):
+            probes = []
+            for j in range(cells):
+                masked = image.copy()
+                masked[i*h//cells:(i+1)*h//cells,j*w//cells:(j+1)*w//cells] = fill
+                probes.append((0.,masked))
+            matrix[i] = baseline - np.array(self(probes,None)[1])
+        return matrix
+
+
 class Panel:
     def __init__(self, specs=(VISION,VOICE), device="cpu", offline=False):
         if not specs or len({s.name for s in specs}) != len(specs):

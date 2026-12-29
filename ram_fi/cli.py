@@ -31,6 +31,8 @@ def main():
             p.add_argument("--max-seconds",type=float)
         if name in ("analyze","evaluate"):
             p.add_argument("--checkpoint",required=name=="evaluate",type=Path)
+        if name == "analyze":
+            p.add_argument("--explain",action="store_true",help="Run patch occlusion on peak visual evidence")
         if name == "train":
             for key,default in (("epochs",30),("batch",16),("lr",.0003),("seed",42),
                                 ("patience",6),("hidden",64),("modality-dropout",.2)):
@@ -64,7 +66,7 @@ def main():
             build_cache(args.source,args.out,panel,sampling)
             result = {"cache":str(args.out)}
         else:
-            result = analyze(args.source,args.out,panel,sampling,args.checkpoint,args.device,args.offline)
+            result = analyze(args.source,args.out,panel,sampling,args.checkpoint,args.device,args.offline,args.explain)
     print(json.dumps(result,indent=2,allow_nan=False))
 
 

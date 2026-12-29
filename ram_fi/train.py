@@ -2,14 +2,12 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-import copy
 import random
 from pathlib import Path
 
 import numpy as np
 from scipy.special import expit
 import torch
-from torch.nn import functional as F
 
 from .data import loader, read_cache
 from .evidence import sha256, write_json
@@ -41,7 +39,7 @@ def predict(model, records, device, batch=16, exclude=None):
 
 
 def train(cache: Path, out: Path, epochs=30, batch=16, lr=3e-4, seed=42,
-          device="cpu", patience=6, hidden=64, modality_dropout=0.2):
+          device="cpu", patience=6, hidden=64, modality_dropout=0.2, research_only=False):
     if not (epochs > 0 and batch > 0 and lr > 0 and patience > 0 and 0 <= modality_dropout <= 1):
         raise ValueError("Invalid optimization settings")
     random.seed(seed)
@@ -86,7 +84,10 @@ def train(cache: Path, out: Path, epochs=30, batch=16, lr=3e-4, seed=42,
     model.load_state_dict(best_weights)
     y,z = predict(model,validation,device,batch)
     temperature, threshold = fit_calibration(y,z)
-    metadata = dict(schema=1,architecture=asdict(cfg),pipeline=data["pipeline"],
+    patterns = sorted({tuple(sorted(win["experts"])) for r in training
+                       for win in r["windows"] if win["experts"]})
+    metadata = dict(research_only=research_only,training_patterns=[list(pattern) for pattern in patterns],
+                    schema=1,architecture=asdict(cfg),pipeline=data["pipeline"],
                     cache_sha256=sha256(cache),seed=seed,best_epoch=best_epoch,
                     temperature=temperature,threshold=threshold,
                     options=dict(lr=lr,epochs=epochs,batch=batch,patience=patience,

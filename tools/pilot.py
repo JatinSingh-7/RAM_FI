@@ -86,18 +86,28 @@ def pilot(base, out):
     print("Pilot split sizes",collections.Counter(r["split"] for r in rows),flush=True)
     cache = base/"features.json"
     build_cache(manifest,cache,Panel(),Sampling())
-    train(cache,out/"fit",epochs=12,batch=8,patience=4,hidden=32,seed=42)
+    train(cache,out/"fit",epochs=12,batch=8,patience=4,hidden=32,seed=42,research_only=True)
     ckpt = out/"fit"/"fusion.pt"
     result = evaluate(cache,ckpt,out/"test",repeats=200)
+    cached = json.loads(cache.read_text())
+    for source, sample in zip(provenance,cached["records"]):
+        source["sha256"] = sample["sha256"]
     write_json(out/"sources.json",provenance)
+    write_json(out/"research-only.json",{"intended_use":"integration and failure analysis",
+                                         "limitations":"separate single-modality cohorts, small test set"})
+    print("SPECIALISTS",json.dumps(result["specialists"]))
     print("PILOT",json.dumps({k:v for k,v in result["metrics"].items() if k not in ("roc","pr")}))
     print("BY DATASET",json.dumps(result["by_dataset"]))
     print("BEST EPOCH",json.loads((out/"fit"/"history.json").read_text())["best_epoch"])
     for kind in SOURCES:
         media = next(base/r["path"] for r in rows if r["split"]=="test" and r["id"].startswith(kind))
         report = base/("case-"+kind)
-        summary = analyze(media,report,checkpoint=ckpt,offline=True)
+        summary = analyze(media,report,checkpoint=ckpt,offline=True,explain=True)
         verify(report,summary["manifest_sha256"],media)
+        assert summary["decision"] == "Inconclusive"
+        assert "prediction" in json.loads((report/"report.json").read_text())
+        if kind == "image":
+            assert list(report.glob("sensitivity-*.png"))
         print("Verified sealed report",kind)
 
 

@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 import tempfile
 
+import numpy as np
+from PIL import Image
 from scipy.special import expit
 import torch
 
@@ -41,6 +43,29 @@ def score(model, state, windows, device):
             "temperature":temp,"ablation_delta":impact}
 
 
+def explain_peak(panel, windows, directory):
+    """Highlight sensitivity for the most suspicious frame of each visual expert."""
+    for spec in panel.specs:
+        if spec.kind != "image" or spec.name not in panel.loaded:
+            continue
+        candidates = [w for w in windows if spec.name in w["log_odds"] and "preview" in w]
+        if not candidates:
+            continue
+        win = max(candidates,key=lambda w:w["log_odds"][spec.name][w["frame_times"].index(w["preview_time"])])
+        with Image.open(directory/win["preview"]) as im:
+            pixels = np.array(im.convert("RGB"))
+        values = panel.loaded[spec.name].occlusion(pixels)
+        normalized = values / max(float(np.abs(values).max()),1e-6)
+        heat = np.asarray(Image.fromarray(normalized.astype("float32")).resize(
+            (pixels.shape[1],pixels.shape[0]),Image.Resampling.NEAREST))
+        colors = np.where(heat[...,None] > 0,[255,64,0],[0,115,255])
+        alpha = np.abs(heat[...,None])*.65
+        overlay = (1-alpha)*pixels+alpha*colors
+        path = f"sensitivity-{panel.specs.index(spec):02d}.png"
+        Image.fromarray(overlay.astype(np.uint8)).save(directory/path)
+        win.setdefault("sensitivity",{})[spec.name] = {"image":path,"logit_drop":values.tolist()}
+
+
 def html_report(report):
     def pct(x):
         return f"{100*x:.1f}%"
@@ -51,6 +76,8 @@ def html_report(report):
         for key, label in [("preview","Sampled frame"),("spectrum","Frequency over time")]:
             if key in win:
                 visuals += f'<img alt="{label}" src="{win[key]}">'
+        for name,detail in win.get("sensitivity",{}).items():
+            visuals += f'<img alt="Sensitivity" src="{detail["image"]}"> {escape(name)} occlusion'
         experts = []
         for name,feature in win["experts"].items():
             weight = win.get("weights",{}).get(name)
@@ -82,13 +109,15 @@ aside{{background:#e5f2ef;padding:1em;margin:1em auto}}
 <b>{summary}</b><p>Source SHA-256<br><code>{report['source']['sha256']}</code></p>
 <aside><b>Review limits</b><ul>{warnings}</ul></aside>
 <p>Gates and pooling weights describe model behavior. Local logits are uncalibrated.
-Frames and spectrograms are review aids. See <a href="report.json">report.json</a>
+Frames and spectrograms are review aids. When available, orange overlay cells
+indicate a lower fake logit after masking, blue cells indicate a higher logit.
+Color is scaled per image. This is not a manipulation mask. See <a href="report.json">report.json</a>
 for timestamps, checkpoint details and source metadata.</p>
 <h2>Timeline</h2>{''.join(rows)}</html>"""
 
 
 def analyze(path: Path, out: Path, panel=None, sampling=None, checkpoint=None,
-            device="cpu", offline=False):
+            device="cpu", offline=False, explain=False):
     if out.exists():
         raise FileExistsError(out)
     out.parent.mkdir(parents=True,exist_ok=True)
@@ -104,6 +133,8 @@ def analyze(path: Path, out: Path, panel=None, sampling=None, checkpoint=None,
             panel,sampling = rebuild(state["pipeline"],device,offline)
             report["checkpoint"] = {"sha256":sha256(checkpoint),"training":state}
         meta,windows = extract(path,panel,sampling,staging)
+        if explain:
+            explain_peak(panel,windows,staging)
         if describe(path) != before:
             raise ValueError("Media changed during analysis")
         report.update(media=meta,windows=windows,pipeline=configuration(panel,sampling))
@@ -119,10 +150,16 @@ def analyze(path: Path, out: Path, panel=None, sampling=None, checkpoint=None,
             warnings.append("Specialist-only review. No trained fusion checkpoint supplied.")
         elif not available:
             warnings.append("No usable evidence to fuse.")
+        elif "training_patterns" not in state or any(
+                sorted(w["experts"]) not in state["training_patterns"]
+                for w in windows if w["experts"]):
+            warnings.append("Specialist combination unseen during training. Fusion withheld.")
         else:
             pred = score(model,state,windows,device)
             report["prediction"] = pred
-            if state["pipeline"]["versions"] != report["pipeline"]["versions"]:
+            if state.get("research_only",True):
+                warnings.append("Pilot checkpoint. No authenticity conclusion is supported.")
+            elif state["pipeline"]["versions"] != report["pipeline"]["versions"]:
                 warnings.append("Software versions differ from feature extraction during training.")
             elif not (meta["truncated"] or meta["unscored_windows"]):
                 report["decision"] = ("Above manipulation threshold" if

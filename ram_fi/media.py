@@ -36,7 +36,7 @@ def decode(path: Path, cfg: Sampling):
     samples = np.zeros(round(cfg.max_seconds*rate), dtype=np.float32)
     recorded = np.zeros(len(samples), dtype=bool)
     frames, end, sampled_until, truncated = [], 0., 0., False
-    video_seen, audio_seen = False, False
+    audio_seen = False
     # No remote playlist or network protocols.
     with path.open("rb") as raw, av.open(raw, options={"protocol_whitelist":"pipe"}) as inp:
         video = next(iter(inp.streams.video),None)
@@ -78,7 +78,6 @@ def decode(path: Path, cfg: Sampling):
                 if time >= cfg.max_seconds:
                     truncated = True
                 elif time >= -1e-5:
-                    video_seen = True
                     end = max(end,min(cfg.max_seconds,next_video))
                     if time+1e-5 >= sampled_until:
                         scale = min(1.,cfg.max_edge/max(frame.height,frame.width))
