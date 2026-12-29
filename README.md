@@ -4,6 +4,8 @@ Research implementation for inspecting images, speech, and audiovisual media for
 
 **Scope.** The original project specification and two PDFs could not be retrieved during implementation. Architecture, checkpoints and interfaces here are engineering choices based on the written brief. Conformance to those documents has not been established. See [experiment record](docs/experiments.md) for the runs and limitations. Do not use this pilot to authenticate media or make decisions about people.
 
+**Pilot outcome.** The [corrected run](docs/experiments.md) scored ROC AUC 0.57 and missed 10 of 10 manipulated items at its validation threshold. Training used separate images and speech clips. Real synchronized audiovisual fusion remains unvalidated. The included pilot workflow produces research-only checkpoints that withhold verdicts.
+
 ## Quick start
 
 Use Python 3.11 on Linux. For CPU inference:

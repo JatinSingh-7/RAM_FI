@@ -1,6 +1,26 @@
 # Experiment record
 
-## Reproducible pilot
+## Current result
+
+[Corrected pilot at b08f182](https://github.com/JatinSingh-7/RAM_FI/actions/runs/52543420793) · [Unit and integration tests](https://github.com/JatinSingh-7/RAM_FI/actions/runs/52543420820) · [Machine-readable summary](pilot-results.json)
+
+**The corrected checkpoint classified every test item below the validation threshold. It missed all ten manipulated items.** The report generator keeps this checkpoint inconclusive. The pilot is suitable for testing the pipeline only.
+
+The run used clip-level supervision, the same 71/20/20 split, and the same seed as the first run. Validation NLL selected epoch 7. A threshold of 0.6175104662768356 was estimated from validation. The test Brier score was 0.24784, average precision 0.59115, ten-bin ECE 0.06192 and EER 0.50. Precision was undefined because no test item exceeded the threshold. This is an exploratory rerun on a previously inspected test split.
+
+| Method | Inputs | Items | TN | FP | FN | TP | Accuracy | ROC AUC |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Corrected model | Combined cohorts | 20 | 10 | 0 | 10 | 0 | 0.500 | 0.570 |
+| Corrected model | Images | 12 | 6 | 0 | 6 | 0 | 0.500 | 0.722 |
+| ViT alone | Images | 12 | 2 | 4 | 1 | 5 | 0.583 | 0.778 |
+| Corrected model | Speech | 8 | 4 | 0 | 4 | 0 | 0.500 | 0.188 |
+| Wav2Vec2 alone | Speech | 8 | 4 | 0 | 1 | 3 | 0.875 | 0.813 |
+
+The frozen specialist baselines used 0.5. Each outperformed the trained network on its small cohort. In this experiment no item had both modalities. These comparisons cannot establish the performance of joint fusion, standalone specialist reliability, or the cause of the training failure.
+
+The workflow ran real pretrained inference, optimized the fusion network, reloaded its weights, generated image and audio reports, checked for visual sensitivity output, and verified both bundles against their original media. The [research artifact](https://github.com/JatinSingh-7/RAM_FI/actions/runs/52543420793/artifacts/18154626614) includes the checkpoint, source references with hashes, training history and held-out scores. GitHub schedules this artifact to expire on 12 January 2027. The reproducible workflow remains in the repository.
+
+## First pilot
 
 [First completed run](https://github.com/JatinSingh-7/RAM_FI/actions/runs/52542464943) at commit [0a38e01](https://github.com/JatinSingh-7/RAM_FI/commit/0a38e014b8cdb8eb56bda5726843b3fe2485aee0) on a GitHub-hosted Ubuntu CPU runner. Python 3.11, PyTorch 2.7.1 CPU, seed 42. Source splits were fixed before fitting. Specialist weights were frozen. A hidden width of 32, four heads, two temporal layers, batch size 8, AdamW learning rate 0.0003 and a maximum of 12 epochs with patience 4 were used. Minimum validation NLL selected epoch 2. The validation-derived threshold was 0.47744192005403024.
 
