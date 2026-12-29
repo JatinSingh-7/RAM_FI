@@ -19,6 +19,10 @@ jobs:
         env:
           OMP_NUM_THREADS: "2"
       - run: node tests/reference_metrics.mjs
-      - name: Inspect candidate checkpoint licenses and label maps
-        run: |
-          python tools/inspect_models.py prithivMLmods/Deep-Fake-Detector-v2-Model dima806/deepfake_vs_real_image_detection MelodyMachine/Deepfake-audio-detection mo-thecreator/Deepfake-audio-detection
+      - name: Review public dataset metadata
+        run: python tools/inspect_datasets.py
+      - name: Run both frozen classifiers
+        run: python tools/check_pretrained.py
+        env:
+          OMP_NUM_THREADS: "2"
+          HF_HUB_DOWNLOAD_TIMEOUT: "120"
