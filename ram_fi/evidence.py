@@ -3,6 +3,7 @@
 Keep the returned digest separate from the bundle. Hashes alone cannot establish
 who created a report or whether a classifier's conclusion is correct.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -28,15 +29,19 @@ def describe(path: Path) -> dict[str, Any]:
     digest = sha256(path)
     after = path.stat()
     if (before.st_size, before.st_mtime_ns, before.st_ino) != (
-        after.st_size, after.st_mtime_ns, after.st_ino
+        after.st_size,
+        after.st_mtime_ns,
+        after.st_ino,
     ):
         raise ValueError("File changed during hashing")
     return {"bytes": before.st_size, "sha256": digest}
 
 
 def encode(data: Any) -> bytes:
-    return (json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2,
-                       allow_nan=False) + "\n").encode("utf-8")
+    return (
+        json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
+        + "\n"
+    ).encode("utf-8")
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -49,6 +54,7 @@ def inventory(root: Path) -> dict[str, Any]:
     if not root.is_dir() or root.is_symlink():
         raise ValueError("Expected a real directory")
     files = {}
+
     def fail(error: OSError) -> None:
         raise error
 

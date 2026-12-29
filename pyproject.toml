@@ -9,9 +9,12 @@ requires-python = ">=3.10"
 description = "Windowed multimodal media forensic research pipeline"
 dependencies = [
     "numpy>=1.26,<3", "torch>=2.3,<3", "scikit-learn>=1.4,<2",
-    "Pillow>=10.3", "av>=13,<17", "scipy>=1.12,<2",
+    "psutil>=5.9", "c2pa-python==0.39.2", "Pillow>=10.3", "av>=13,<17", "scipy>=1.12,<2",
     "transformers>=4.50,<4.58", "safetensors>=0.4.3", "soundfile>=0.12"
 ]
+[project.optional-dependencies]
+visual = ["timm==1.0.20","transformers==4.56.2","opencv-python-headless==4.12.0.88","torchvision>=0.18","einops"]
+
 [project.scripts]
 ram-fi = "ram_fi.cli:main"
 
