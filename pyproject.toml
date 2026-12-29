@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ram-fi"
+version = "0.1.0"
+requires-python = ">=3.10"
+description = "Windowed multimodal media forensic research pipeline"
+dependencies = [
+    "numpy>=1.26,<3", "torch>=2.3,<3", "scikit-learn>=1.4,<2",
+    "Pillow>=10.3", "av>=13,<17", "scipy>=1.12,<2",
+    "transformers>=4.50,<4.58", "safetensors>=0.4.3", "soundfile>=0.12"
+]
+[project.scripts]
+ram-fi = "ram_fi.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ram_fi*"]
