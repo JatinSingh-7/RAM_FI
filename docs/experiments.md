@@ -1,3 +1,5 @@
+> Archived first pilot. See [current results and limitations](implementation_status.md) for the GenD and AASIST-L study.
+
 # Experiment record
 
 ## Current result

@@ -118,6 +118,8 @@ def main():
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf8") as out:
             for item in items:
+                # The canonical path is now absolute. Drop the relative alias.
+                item.pop("media_path", None)
                 out.write(json.dumps(item, default=str) + "\n")
         return
     if args.command == "calibrate":

@@ -1,64 +1,104 @@
-# RAM-FI
+# RAM-FI · Reference-aware media forensics
 
-Research implementation for inspecting images, speech, and audiovisual media for possible manipulation. It samples media on a common clock, runs frozen classifiers, trains a masked temporal fusion model, and writes a reviewable evidence directory.
+RAM-FI builds local evidence packages for human review of image, speech and audiovisual submissions. The default research panel uses **GenD-PE** and **AASIST-L**. The custom network combines available expert features with signal quality, timestamps, masks and optional source and localization features.
 
-**Scope.** The original project specification and two PDFs could not be retrieved during implementation. Architecture, checkpoints and interfaces here are engineering choices based on the written brief. Conformance to those documents has not been established. See [experiment record](docs/experiments.md) for the runs and limitations. Do not use this pilot to authenticate media or make decisions about people.
+**Research prototype.** The study uses separate face and speech cohorts. It cannot demonstrate reliable joint audiovisual fusion. Its checkpoint withholds an automated verdict. This tool cannot establish truth, consent, identity or endorsement.
 
-**Pilot outcome.** The [corrected run](docs/experiments.md) scored ROC AUC 0.57 and missed 10 of 10 manipulated items at its validation threshold. Training used separate images and speech clips. Real synchronized audiovisual fusion remains unvalidated. The included pilot workflow produces research-only checkpoints that withhold verdicts.
+[Implementation and measured results](docs/implementation_status.md) · [Architecture](docs/architecture.md) · [Model sources and limitations](docs/research_notes.md) · [Data terms](docs/dataset_licenses.md) · [Environment](docs/environment_report.md)
 
-## Quick start
+## Windows PowerShell
 
-Use Python 3.11 on Linux. For CPU inference:
+From the repository root, use Python 3.12 and Git. Install FFmpeg for transforms. The following creates a dedicated CPU environment without changing PowerShell execution policy.
+
+```powershell
+py -3.12 -m venv .venv
+$python = ".\.venv\Scripts\python.exe"
+& $python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1 torchvision==0.22.1
+& $python -m pip install -e ".[visual]"
+& $python tools/install_experts.py
+& $python tools/smoke_case.py
+& $python -m ram_fi.cli analyze artifacts/smoke/excerpt.wav outputs/example --registry artifacts/smoke/registry.json --queue outputs/queue.jsonl --reason "Synthetic noise fixture"
+Start-Process outputs/example/index.html
+```
+
+The installer fetches pinned source files, the approximately 1.26 GB GenD checkpoint, YuNet and AASIST-L. It checks SHA-256 before installation. Pass `--audio-only` to the installer if storage is limited. Set `RAM_FI_MODELS` to relocate the default `checkpoints` directory. On CUDA systems install matching PyTorch and torchvision CUDA wheels and add `--device cuda` after checking memory. The CPU path is the tested configuration. Keep BA-TFD+ in its own environment as [documented here](docs/research_notes.md).
+
+## Linux or macOS shell
+
+The CPU wheel index below is for Linux. On macOS install compatible native PyTorch wheels instead.
 
 ```sh
-python -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1
-python -m pip install -e .
-ram-fi analyze /path/to/input.mp4 outputs/review --explain
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1 torchvision==0.22.1
+python -m pip install -e '.[visual]'
+python tools/install_experts.py
+python tools/smoke_case.py
+ram-fi analyze artifacts/smoke/excerpt.wav outputs/example --registry artifacts/smoke/registry.json --queue outputs/queue.jsonl --reason "Synthetic noise fixture"
 ```
 
-The first analysis fetches the required pinned weights from Hugging Face. Use `--offline` once the weights are cached. No media is sent to a remote inference service. Install a compatible CUDA build of PyTorch for `--device cuda`. Each command requires a fresh output path.
+The fixture is deterministic filtered noise with a known one-second source offset. It exercises real model loading and source alignment. It contains no speech or human media. Its scores have no forensic interpretation.
 
-Open `outputs/review/index.html` locally. The command also prints a manifest digest. Store it separately and verify it against the original file later.
+## Review a case
 
-```sh
-ram-fi verify outputs/review "$MANIFEST_SHA256" --original /path/to/input.mp4
+```powershell
+& $python -m ram_fi.cli analyze data/input.mp4 outputs/case --fps 3 --window 2 --stride 1 --audio-track 0 --operator analyst --reason "Submitted for review" --queue outputs/queue.jsonl
+& $python -m ram_fi.cli verify outputs/case $digest --original data/input.mp4
+& $python -m ram_fi.cli review outputs/queue.jsonl $caseId analyst request_original "Multiple tracks"
 ```
 
-Without a trained checkpoint the overall result stays **Inconclusive**. The report still contains available classifier outputs, signal quality estimates, timestamps, and visual evidence. `--explain` requests a 4 × 4 occlusion sensitivity grid on a representative high-scoring frame. A high local score or a sensitive region does not prove alteration.
+Use fresh output directories. Set `$digest` and `$caseId` to the printed manifest SHA-256 and case ID, retaining the digest independently. A digest protects file integrity only. The local event log is separate from the sealed directory. Restrict access with OS permissions, encrypted storage and an operator-managed deletion schedule. Reports contain derived face and speech data. No remote media upload service is included.
 
-## Training and evaluation
+* The JSON and HTML identify missing experts, per-window observations, calibrated risk where eligible, C2PA status, comparison results and routing reasons. The application never changes the submitted file. Default sampling caps analysis at 120 seconds. A truncated case goes to review. Adjust `--max-seconds` within the frame budget.
+* `--registry` accepts a local JSON array like the generated fixture registry. Only curator-verified tier 1 or 2 entries with a matching digest and a documented source, organization, approval, subject and license are considered. The operator is responsible for validating these declarations. Reference paths are relative to the registry.
+* `--proposals` accepts a folder of hash-bound BA-TFD+ sidecars. `batch` takes a JSON array of media paths relative to the list file. The `study` command summarizes timed human tasks described in the architecture notes.
+* Explicit `--modality image`, `--modality audio`, `--modality both` or `--models panel.json` selects the earlier Transformers adapter. Its occlusion option `--explain` applies to supported image classifiers only. The default GenD route reports observations and boxes, without artificial heatmaps.
 
-Prepare a UTF-8 JSON Lines manifest with one item per line. Paths are relative to the manifest. The example shows the schema only.
+## Prepare, train and evaluate
+
+Read [the dataset register](docs/dataset_licenses.md) before using the research subset. The commands below use two separately licensed public datasets and save only local files. Do not use the weights for moderation decisions.
+
+```powershell
+& $python tools/research_subset.py data/research
+& $python -m ram_fi.cli prepare data/research/manifest.jsonl artifacts/approved.jsonl
+& $python -m ram_fi.cli extract artifacts/approved.jsonl artifacts/cache.json
+& $python tools/run_study.py artifacts/cache.json artifacts/study
+& $python -m ram_fi.cli analyze data/input.mp4 outputs/fitted --checkpoint artifacts/study/full/fusion.pt
+```
+
+To score the six speech transformations against the same held-out originals, run these commands with FFmpeg installed.
+
+```powershell
+& $python tools/robustness.py data/research/audio.jsonl artifacts/audio-variants audio
+& $python tools/score_variants.py artifacts/cache.json artifacts/study/full/fusion.pt artifacts/audio-variants/variants.jsonl artifacts/robustness.json
+```
+
+Use these individual steps for an independent authorized dataset.
+
+```powershell
+& $python -m ram_fi.cli extract data/manifest.jsonl artifacts/custom.json
+& $python -m ram_fi.cli train artifacts/custom.json artifacts/fit --research-only --seed 42
+& $python -m ram_fi.cli calibrate artifacts/custom.json artifacts/fit-cal --checkpoint artifacts/fit/fusion.pt --miss-cost 1
+& $python -m ram_fi.cli evaluate artifacts/custom.json artifacts/test --checkpoint artifacts/fit-cal/fusion.pt
+```
+
+Training already performs temperature calibration. The separate command creates a new profile from the dedicated calibration split. Select costs before test evaluation. Feature cache changes invalidate the evaluation digest. Do not tune on held-out labels. For robustness, `python tools/robustness.py data/manifest.jsonl data/variants video` creates test variants and records FFmpeg settings. Use `audio` for audio-only streams. Keep derivatives in their original test group. The scorer checks parent hashes, groups, labels and the original feature cache.
+
+### Input contract
+
+UTF-8 JSON Lines, one approved media file per row. The following row illustrates the schema.
 
 ```json
-{"id":"clip-001","path":"video/001.mp4","group":"capture-001","identities":["subject-A"],"dataset":"study-a","license":"study agreement v1","authorized":true,"split":"train","label":1,"fake_intervals":[[2.0,4.5]]}
+{"sample_id":"clip-1","media_path":"clips/1.mp4","dataset":"approved-study","source_video_id":"source-1","identity_id":"person-1","speaker_id":"speaker-1","label_video":1,"label_audio":null,"label_visual":1,"label_av":null,"fake_intervals":[[1.0,2.4]],"project_split":"train","license_reference":"signed-study-agreement","authorized":true}
 ```
 
-* `label` is 0 for genuine and 1 for manipulated. Use `train`, `val` and `test`. Both training and validation need both classes. Reserve test labels for evaluation. Include external test datasets in this manifest before extracting features.
-* Assign all derivatives of an original recording to the same `group`. Supply stable `identities` across all sources where available. The loader rejects cross-split reuse of groups, declared identities or exact bytes. Missing identity annotations limit this protection.
-* Mark `authorized` true only when permitted to train and evaluate on the item. Retain the actual terms and consent records. The program checks the declaration, not its legal sufficiency.
-* Optional `fake_intervals` are exhaustive half-open intervals in seconds. Positive clips without intervals have unknown local targets. A genuine clip supplies negative local targets throughout.
-* By default, sample 3 frames/s with a 384-pixel maximum edge, 16 kHz mono audio, nonoverlapping 2 s windows and a 120 s cap. Adjust `--fps`, `--window` or `--max-seconds` at extraction within the memory budget. Truncated training items are rejected.
+Use train, val, cal and test. Clip labels are 0 genuine or 1 manipulated. Unknown modality labels remain null. Require both classes in train, validation and calibration. Intervals are exhaustive half-open seconds. Without positive interval annotations the local loss is disabled. Optional generator_id, held_out_generator, manipulation_type, compression_level, post_processing, official_split and sha256 support governance and evaluation. Declare every known subject and speaker via identities. Group source derivatives together. Reject duplicate IDs and cross-split exact bytes, groups and declared identities. Check near duplicates and upstream specialist overlap independently. Use frozen experts or properly grouped out-of-fold features.
+
+### Tests
 
 ```sh
-ram-fi extract data/manifest.jsonl artifacts/cache.json
-ram-fi train artifacts/cache.json artifacts/fit --epochs 30 --seed 42
-ram-fi evaluate artifacts/cache.json artifacts/test --checkpoint artifacts/fit/fusion.pt
-ram-fi analyze /path/to/input.mp4 outputs/fused --checkpoint artifacts/fit/fusion.pt --explain
-```
-
-The checkpoint fixes the panel and sampling choices. `history.json` logs training loss and validation NLL. Evaluation verifies the cache digest before scoring held-out rows. `evaluation.json` contains confusion counts, accuracy, precision, recall, specificity, F1, ROC AUC, average precision, interpolated EER, Brier score, ten-bin ECE, curves, source-group bootstrap intervals, per-dataset results and paired expert removals. Undefined metrics are null. Single-expert baselines use mean log odds and a fixed 0.5 threshold. Leave-one-out scores use the fitted model without retraining.
-
-For an independent metric check use `node tools/check_scores.mjs artifacts/test/scores.json THRESHOLD`, substituting the validation threshold from `history.json`. See [design and evidence semantics](docs/design.md).
-
-## Verify the code
-
-```sh
-OMP_NUM_THREADS=2 python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 node tests/reference_metrics.mjs
-python tools/check_pretrained.py
 ```
 
-The first two commands run offline. The third loads both pinned classifiers on generated probes to check integration. The licensed pilot has a separate [workflow](.github/workflows/pilot.yml). Dataset and model citations are in [the experiment record](docs/experiments.md). Keep media, feature caches, trained weights and case reports private.
+[Original two-classifier study](docs/experiments.md) and [legacy implementation notes](docs/design.md) are retained for comparison. They describe a different model panel.

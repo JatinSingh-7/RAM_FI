@@ -120,6 +120,11 @@ def prepare(root):
 
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(fetch, rows))
+    # Preserve the order of the original independently extracted cohorts.
+    rows.sort(key=lambda row: row["dataset"] != VOICE)
+    (root / "audio.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in rows if r["dataset"] == VOICE)
+    )
     (root / "manifest.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     print(len(rows), "research items")
 

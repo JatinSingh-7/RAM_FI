@@ -1,6 +1,7 @@
 """Download only pinned official implementation files and model assets. No dataset access."""
 
 import argparse
+import os
 import shutil
 from pathlib import Path
 from urllib.request import urlopen
@@ -44,7 +45,7 @@ def install(root, audio_only):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--root", type=Path, default=Path("checkpoints"))
+    p.add_argument("--root", type=Path, default=Path(os.getenv("RAM_FI_MODELS", "checkpoints")))
     p.add_argument("--audio-only", action="store_true")
     args = p.parse_args()
     install(args.root, args.audio_only)

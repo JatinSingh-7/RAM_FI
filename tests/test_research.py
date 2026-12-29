@@ -18,6 +18,25 @@ from ram_fi.review import HIGH, LOW, REVIEW, assess, log_action, review_interval
 
 
 class ResearchTests(unittest.TestCase):
+    def test_prepare_round_trip(self):
+        from ram_fi.cli import main
+        from ram_fi.data import read_manifest
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "input.jsonl"
+            target = root / "approved" / "data.jsonl"
+            (root / "clip.wav").write_bytes(b"fixture")
+            row = dict(
+                sample_id="id", media_path="clip.wav", project_split="test",
+                label_video=0, source_video_id="group", license_reference="fixture",
+                dataset="test", authorized=True,
+            )
+            source.write_text(json.dumps(row))
+            with patch("sys.argv", ["ram-fi", "prepare", str(source), str(target)]):
+                main()
+            self.assertEqual(read_manifest(target)[0]["path"], (root / "clip.wav").resolve())
+
     def test_holdout(self):
         for split in ("train", "val", "cal"):
             with self.assertRaises(ValueError):

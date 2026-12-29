@@ -108,7 +108,11 @@ def html_report(report):
         return f"{100 * x:.1f}%"
 
     rows = []
-    for win in report["windows"]:
+    links = []
+    matches = report["reference"]["matches"]
+    matched = {m["index"]: m for m in matches[0]["aligned"]} if matches else {}
+    for i, win in enumerate(report["windows"]):
+        links.append(f'<a href="#w{i}">{win["start"]:.2f}s</a>')
         visuals = ""
         for key, label in [
             ("preview", "Sampled frame"),
@@ -129,6 +133,18 @@ def html_report(report):
                 + (f" &nbsp; gate {pct(weight)}" if weight is not None else "")
                 + "</li>"
             )
+        if i in matched:
+            source = matched[i]
+            experts.append(
+                f"<li>Source candidate · {source['source_start']:.2f} – {source['source_end']:.2f} s</li>"
+            )
+        if win["audio_range"]:
+            a, b = win["audio_range"]
+            experts.append(
+                f"<li>Audio · {a:.3f} – {b:.3f} s · {pct(win['audio_coverage'])} covered</li>"
+            )
+        if "preview_time" in win:
+            experts.append(f"<li>Preview frame at {win['preview_time']:.3f} s</li>")
         local = (
             "Local logit %.2f · pooling weight %.3f"
             % (win["window_logit"], win["time_weight"])
@@ -145,7 +161,7 @@ def html_report(report):
                     f"<li>Track {face['track']} at {face['time']:.3f}s · detector {face['confidence']:.2f}</li>"
                 )
         rows.append(
-            f"<section><div>{visuals}</div><div><h3>{win['start']:.2f} – {win['end']:.2f} s</h3>"
+            f"<section id='w{i}'><div>{visuals}</div><div><h3>{win['start']:.2f} – {win['end']:.2f} s</h3>"
             + (
                 "<ul>" + "".join(experts) + "</ul>"
                 if experts
@@ -170,28 +186,50 @@ def html_report(report):
     statuses = " · ".join(
         escape(k) + " " + v["status"] for k, v in report["experts"].items()
     )
+    models = "".join(
+        f"<li>{escape(m['name'])} · {escape(m['repo'])} @ <code>{escape(m['revision'][:12])}</code></li>"
+        for m in report["audit"]["model_versions"]
+    )
+    details = "".join(
+        f"<li>{escape(key)} · {x['start']:.3f} – {x['end']:.3f} s · score {x['score']:.3f}</li>"
+        for key, x in [
+            ("BA-TFD+", p) for p in report["experts"]["temporal_av"]["proposals"]
+        ]
+    )
+    for key, spec in report["experts"].items():
+        for segment in spec.get("review_intervals", []):
+            details += f"<li>{escape(key)} · {segment['start']:.3f} – {segment['end']:.3f} s · peak {pct(segment['peak'])}</li>"
     return f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RAM-FI · Evidence review</title>
+<title>RAM-FI · {escape(report["file"]["filename"])}</title>
 <style>
-body{{margin:auto;padding:4vw;max-width:980px;font:16px/1.55 system-ui;color:#182a39}}
-small{{letter-spacing:.15em;color:#24665c}} h1{{margin:.4em 0}}
-section{{display:grid;grid-template-columns: minmax(140px,32%) auto;gap:2em;
-padding:1em 0;border-top:1px solid #adc5c1;break-inside:avoid}}
-audio{{width:100%}}img{{display:block;max-width:100%;margin-bottom:6px}}code{{overflow-wrap:anywhere}}
-aside{{background:#e5f2ef;padding:1em;margin:1em auto}}
-@media(max-width:600px){{section{{display:block}}}}
-</style><small>RAM-FI / MEDIA FORENSICS</small><h1>{escape(report["decision"])}</h1>
-<b>{summary}</b><p>Source SHA-256<br><code>{report["source"]["sha256"]}</code></p>
-<p>{statuses}</p><p>Content Credentials · {report["provenance_status"]}<br>Source comparison · {comparison}</p>
-<p>Credentials and source similarity do not establish the truth of a statement.</p>
-<aside><b>Review limits</b><ul>{warnings}</ul></aside>
-<p>Gates and pooling weights describe model behavior. Local logits are uncalibrated.
-Frames and spectrograms are review aids. When available, orange overlay cells
-indicate a lower fake logit after masking, blue cells indicate a higher logit.
-Color is scaled per image. This is not a manipulation mask. See <a href="report.json">report.json</a>
-for timestamps, checkpoint details and source metadata.</p>
-<h2>Timeline</h2>{"".join(rows)}</html>"""
+*{{box-sizing:border-box}}body{{margin:0 auto;padding:4vw;max-width:1050px;font:16px/1.55 system-ui;color:#142e35}}
+small{{letter-spacing:.15em;color:#176855;font-weight:bold}}h1,h2,h3{{line-height:1.2;margin:0 0 .55em}}
+h1{{font-size:clamp(1.8em,5vw,3.5em);letter-spacing:-.04em}}h2{{margin-top:1.5em}}
+header{{background:#12343d;color:white;padding:2em;margin:1em 0;border-radius:.5em}}
+header p{{margin:0 0 .6em;color:#a3e8cf;font-weight:600}}
+section{{display:grid;grid-template-columns:minmax(160px,38%) auto;gap:2em;
+padding:1.6em 0;border-top:1px solid #adc5c1;break-inside:avoid}}
+section:target{{background:#f0faf7}}audio{{width:100%}}img{{display:block;max-width:100%;margin-bottom:8px}}
+code{{overflow-wrap:anywhere}}aside{{background:#e5f2ef;padding:1em 1.5em;margin:1em auto;border-left:4px solid #176855}}
+a{{color:#126451}}nav{{display:flex;flex-wrap:wrap;gap:.5em;margin:1em 0}}nav a{{border:1px solid #a9c1c0;padding:.4em .8em;text-decoration:none;border-radius:.3em}}
+@media(max-width:600px){{section{{display:block}}}}@media print{{nav,audio{{display:none}}}}
+</style><small>RAM-FI / RESEARCH EVIDENCE</small>
+<header><p>{escape(report["file"]["filename"])} · {escape(report["audit"]["reason"])}</p>
+<h1>{escape(report["decision"])}</h1>{summary}</header>
+<p>{statuses}</p><aside><b>Review limits</b><ul>{warnings}</ul></aside>
+<h2>Source and provenance</h2>
+<p>Content Credentials · {report["provenance_status"]}<br>Source comparison · {comparison}</p>
+<p>Credential status and source similarity cannot establish the truth of a statement.</p>
+<h2>Review intervals</h2>
+<ul>{details or "<li>No interval selected</li>"}</ul>
+<p>Detector peaks are uncalibrated navigation cues. Only localizer proposals estimate edit boundaries.
+A gate weight describes a contribution to this model, not proof of manipulation.</p>
+<h2>Evidence timeline</h2>
+<nav>{"".join(links)}</nav>{"".join(rows)}
+<h2>Audit</h2><p>Case <code>{report["case_id"]}</code> · {report["created"]}<br>
+Source SHA-256 <code>{report["source"]["sha256"]}</code></p><ul>{models}</ul>
+<p>See <a href="report.json">structured evidence</a> and the <a href="manifest.json">file inventory</a>.</p></html>"""
 
 
 def analyze(
