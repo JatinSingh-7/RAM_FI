@@ -118,7 +118,10 @@ class Fusion(nn.Module):
             x = ((x - self.center) / self.scale).masked_fill(~present.unsqueeze(-1), 0)
             if context is None:
                 context = x.new_zeros(b, t, 15)
+            # The floor identifies channels with no meaningful variance in training.
+            # Mask after centering, also for checkpoints fitted with the original scaler.
             c = ((context - self.ctx_center) / self.ctx_scale).clamp(-10, 10)
+            c = c.masked_fill(self.ctx_scale <= 1e-4, 0)
             c = c.masked_fill(~valid[..., None], 0)
             if self.config.ablation == "no_quality":
                 quality = torch.zeros_like(quality)
