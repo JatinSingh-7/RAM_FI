@@ -15,10 +15,16 @@ LOW = "LOW_MANIPULATION_EVIDENCE"
 HIGH = "SUSPICIOUS_MANIPULATION_EVIDENCE"
 
 
+def required_missing(missing, meta, kinds):
+    streams = {"image": "video_streams", "audio": "audio_streams"}
+    return sorted(name for name in missing if meta.get(streams.get(kinds.get(name)), 1) != 0)
+
+
 def assess(windows, prediction, eligible, missing, meta):
     reasons = []
     if not eligible or not prediction:
         reasons.append("No applicable, release-eligible calibrated model")
+    missing = required_missing(missing, meta, {"aasist_l":"audio", "gend_pe":"image"})
     if missing:
         reasons.append("Missing specialist evidence")
     if meta.get("truncated") or meta.get("unscored_windows"):
