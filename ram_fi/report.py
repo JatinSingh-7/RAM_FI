@@ -19,7 +19,7 @@ from .context import provenance
 from .data import collate
 from .evidence import describe, seal, sha256, verify, write_json
 from .pipeline import configuration, extract, rebuild
-from .review import enrich, log_action
+from .review import enrich, log_action, required_missing
 from .train import restore
 
 
@@ -290,7 +290,9 @@ def analyze(
         if meta["unscored_windows"]:
             warnings.append("Some windows had no usable evidence.")
         available = {k for win in windows for k in win["experts"]}
-        report["missing_specialists"] = sorted(set(panel.widths) - available)
+        report["missing_specialists"] = required_missing(
+            set(panel.widths) - available, meta, {s.name:s.kind for s in panel.specs}
+        )
         if report["missing_specialists"]:
             warnings.append(
                 "Unavailable specialists: " + ", ".join(report["missing_specialists"])
