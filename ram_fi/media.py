@@ -11,7 +11,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Sampling:
-    window: float = 2.0
+    window: float = 4.05
     fps: float = 3.0
     max_seconds: float = 120.0
     max_edge: int = 384
