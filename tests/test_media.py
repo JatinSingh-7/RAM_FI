@@ -39,7 +39,7 @@ class MediaTests(unittest.TestCase):
     def test_still(self):
         path = self.root/"example.jpg"
         Image.new("RGB",(640,480),"red").save(path)
-        meta,windows = decode(path,Sampling())
+        meta,windows = decode(path,Sampling(window=2.0))
         self.assertEqual(meta["sampled_frames"],1)
         self.assertEqual(windows[0][2][0][1].shape,(288,384,3))
 
