@@ -114,7 +114,8 @@ class Aasist:
         offsets = sorted(set(range(0, tail, self.length // 2)) | {tail})
         scores = []
         for offset in offsets:
-            samples = self.pad(audio[offset:], self.length)
+            chunk = audio[offset:offset+self.length]
+            samples = self.pad(chunk, self.length) if len(chunk) < self.length else chunk
             scores.append(
                 self.model(torch.as_tensor(samples, device=self.device).float()[None])
             )
