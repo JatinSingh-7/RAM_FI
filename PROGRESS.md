@@ -36,3 +36,11 @@ Colab T4: 32 tests green on frozen main. Three new tests failed before the patch
 
 ## LAV-DF fusion pilot and recovery
 Completed the [paired pilot](docs/lav_df_pilot.md) on 528 clips. The two frozen experts fed a trained fusion model. A separate two-epoch Drive recovery test passed. The ZIP and checkpoint hashes were verified on Drive. Keep the original model and test split fixed for comparison. Cross-dataset evaluation and warm-start training remain pending.
+
+## Reality check and challenge preparation
+
+Retained the LAV-DF and GenVidBench pilots on `model-v2`. The transcript and recorded LAV-DF report agree on 55 genuine correctly cleared, 17 false alarms, 21 missed fakes and 51 detected fakes. The transcript reports 84/94 correct for the separate GenVidBench head and a miss by both models on the Gemini music-video sentinel. Neither result establishes generalization to fully generated audiovisual media. Current attachments contain the transcript, proposed architecture and reality check. They contain neither the private weights nor the sentinel video.
+
+The [challenge protocol](docs/challenge_protocol.md) specifies the files to collect, authorization and split fields, the retained hash, the known-failure sentinel and a separate untouched holdout. The new commands freeze private inventories and score existing RAM-FI checkpoints on a T4 with no threshold fitting, matched standalone comparisons and explicit unscored cases. The GenVidBench checkpoint requires its own replay path. Phase 1 is ready to ingest files. Phase 2 measurements require the private media, saved artifacts and a connected Colab T4. No new training, licence acceptance, paid compute or publication of a demo was performed.
+
+Cloud verification passed 39 Python tests and the independent JavaScript metric checks. The challenge regressions cover frozen media verification, duplicate and identity crossover rejection, truncated clip abstention, and matched comparison counts. The previously failing three-second audio fixture now explicitly selects its intended two-second windows. The production default remains 4.05 seconds.

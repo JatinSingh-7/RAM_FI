@@ -49,7 +49,7 @@ class MediaTests(unittest.TestCase):
         with wave.open(str(path),"wb") as dest:
             dest.setparams((1,2,8000,0,"NONE","NONE"))
             dest.writeframes(np.zeros(24000,dtype="<i2").tobytes())
-        meta,windows = decode(path,Sampling())
+        meta,windows = decode(path,Sampling(window=2.0))
         self.assertEqual(len(windows),2)
         self.assertEqual(meta["decoded_audio_samples"],48000)
         result = analyze(path,self.root/"review",Panel([VISION]),Sampling())
