@@ -2,9 +2,11 @@
 
 RAM-FI builds local evidence packages for human review of image, speech and audiovisual submissions. The default research panel uses **GenD-PE** and **AASIST-L**. The custom network combines available expert features with signal quality, timestamps, masks and optional source and localization features.
 
-**Research prototype.** The study uses separate face and speech cohorts. It cannot demonstrate reliable joint audiovisual fusion. Its checkpoint withholds an automated verdict. This tool cannot establish truth, consent, identity or endorsement.
+**Research prototype.** The original study uses separate face and speech cohorts. It cannot demonstrate reliable joint audiovisual fusion. Its checkpoint withholds an automated verdict. This tool cannot establish truth, consent, identity or endorsement.
 
 [Implementation and measured results](docs/implementation_status.md) · [Architecture](docs/architecture.md) · [Model sources and limitations](docs/research_notes.md) · [Data terms](docs/dataset_licenses.md) · [Environment](docs/environment_report.md)
+
+**LAV-DF pilot:** The paired audio and video run correctly classified 106 of 144 test clips (73.61%). See the [split, confusion matrix and checkpoint details](docs/lav_df_pilot.md) and [Colab recovery notebook](notebooks/lav_drive_resume.ipynb). The trained weights remain private.
 
 ## Windows PowerShell
 

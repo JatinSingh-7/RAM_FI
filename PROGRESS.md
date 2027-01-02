@@ -33,3 +33,6 @@ Train/val/cal/test have distinct jobs: fit, choose, calibrate, final readout. Ke
 
 ## First regression cycle
 Colab T4: 32 tests green on frozen main. Three new tests failed before the patch. The window change broke the old 3-second fixture's assumption about implicit sampling; retained its two-second case explicitly. 35 tests then passed. Release gates still apply to single-modality inputs. Constant context is masked at the scaler floor. Audio now defaults to 4.05s, but genuinely short recordings may still repeat. Retrain affected models; legacy checkpoints specify their own sampling.
+
+## LAV-DF fusion pilot and recovery
+Completed the [paired pilot](docs/lav_df_pilot.md) on 528 clips. The two frozen experts fed a trained fusion model. A separate two-epoch Drive recovery test passed. The ZIP and checkpoint hashes were verified on Drive. Keep the original model and test split fixed for comparison. Cross-dataset evaluation and warm-start training remain pending.
